@@ -19,184 +19,207 @@ export class StegoPuzzleManager {
       quantum: {
         prefix: '【𝚀𝚄𝙰𝙽𝚃𝚄𝙼】',
         separator: '∎∎∎',
-        encoding: 'binary'
+        encoding: 'binary',
+        delimiters: [
+          { opening: '∎∎∎', closing: '∎∎∎' },
+          { opening: '∎∎', closing: '∎∎' },
+          { opening: '∎', closing: '∎' }
+        ]
       },
       orbital: {
         prefix: '◉',
         separator: '◯',
-        encoding: 'trinary'
+        encoding: 'trinary',
+        delimiters: [
+          { opening: '◒', closing: '◓' },
+          { opening: '◐', closing: '◑' },
+          { opening: '◯', closing: '◯' }
+        ]
       },
       glitch: {
         prefix: '[ERR0R]',
         separator: '',
-        encoding: 'random'
+        encoding: 'random',
+        delimiters: [
+          { opening: '▓▒░', closing: '░▒▓' },
+          { opening: '▓▒', closing: '▒▓' },
+          { opening: '█', closing: '█' }
+        ]
+      },
+      void: {
+        prefix: '✧･ﾟ:*',
+        separator: '⋆⋆⋆',
+        encoding: 'binary',
+        delimiters: [
+          { opening: '⋆⋆⋆', closing: '⋆⋆⋆' },
+          { opening: '⋆⋆', closing: '⋆⋆' },
+          { opening: '⋆', closing: '⋆' }
+        ]
       }
     };
   }
 
   async createPuzzle({ template, message, secret, difficulty = 'medium' }) {
-    // Get encoding pattern based on template and difficulty
-    const pattern = this.patterns[template.name];
-    
-    // Encode secret message
+    const templateName = typeof template === 'string' ? template : template?.name;
+    const pattern = this.patterns[templateName];
+    if (!pattern) {
+      throw new Error(`Unknown puzzle template: ${templateName}`);
+    }
+
     const encodedText = await this.encodeSecret(message, secret, {
       pattern: pattern.encoding,
       difficulty
     });
-    
-    // Apply template formatting
-    return this.applyTemplate(encodedText, template);
+
+    const templateObj = typeof template === 'string'
+      ? { name: templateName, ...pattern }
+      : template;
+
+    return this.applyTemplate(encodedText, templateObj);
   }
 
-  async encodeSecret(message, secret, options) {
-    const { pattern, difficulty } = options;
-    
-    // Convert secret to binary
+  async encodeSecret(message, secret, options = {}) {
+    const { pattern, difficulty = 'medium' } = options;
     const binarySecret = this.textToBinary(secret);
-    
-    // Initialize encoded text
-    let encoded = '';
-    let charIndex = 0;
-    
-    // Apply encoding based on pattern
-    switch(pattern) {
+
+    switch (pattern) {
       case 'binary':
-        encoded = this.binaryEncode(message, binarySecret, difficulty);
-        break;
+        return this.binaryEncode(message, binarySecret, difficulty);
       case 'trinary':
-        encoded = this.trinaryEncode(message, binarySecret, difficulty);
-        break;
+        return this.trinaryEncode(message, binarySecret, difficulty);
       case 'random':
-        encoded = this.randomEncode(message, binarySecret, difficulty);
-        break;
+        return this.randomEncode(message, binarySecret, difficulty);
       default:
         throw new Error('Invalid encoding pattern');
     }
-    
+  }
+
+  getNoiseChars(excluded) {
+    const excludedSet = new Set(excluded);
+    return Object.values(this.zeroWidthChars).filter(char => !excludedSet.has(char));
+  }
+
+  pickRandomChar(chars) {
+    return chars[Math.floor(Math.random() * chars.length)];
+  }
+
+  interleaveSecret(message, symbols, symbolMap, noiseChars, noiseChance = 0) {
+    let encoded = '';
+    let symbolIndex = 0;
+
+    for (const char of message) {
+      encoded += char;
+
+      if (noiseChance > 0 && Math.random() < noiseChance) {
+        encoded += this.pickRandomChar(noiseChars);
+      }
+
+      if (symbolIndex < symbols.length) {
+        encoded += symbolMap[symbols[symbolIndex]];
+        symbolIndex++;
+      }
+    }
+
+    while (symbolIndex < symbols.length) {
+      if (noiseChance > 0 && Math.random() < noiseChance) {
+        encoded += this.pickRandomChar(noiseChars);
+      }
+      encoded += symbolMap[symbols[symbolIndex]];
+      symbolIndex++;
+    }
+
     return encoded;
   }
 
   binaryEncode(message, binarySecret, difficulty) {
-    let encoded = '';
-    let secretIndex = 0;
-    
-    for(let i = 0; i < message.length; i++) {
-      encoded += message[i];
-      
-      if(secretIndex < binarySecret.length) {
-        // Insert zero-width character based on binary value
-        if(binarySecret[secretIndex] === '1') {
-          encoded += this.zeroWidthChars.ZWSP;
-        } else {
-          encoded += this.zeroWidthChars.ZWNJ;
-        }
-        secretIndex++;
-      }
-      
-      // Add noise for higher difficulties
-      if(difficulty === 'hard') {
-        if(Math.random() > 0.7) {
-          encoded += this.getRandomZeroWidth();
-        }
-      }
-    }
-    
-    return encoded;
+    const symbolMap = {
+      '1': this.zeroWidthChars.ZWSP,
+      '0': this.zeroWidthChars.ZWNJ
+    };
+    const noiseChars = this.getNoiseChars(Object.values(symbolMap));
+    const noiseChance = difficulty === 'hard' ? 0.3 : 0;
+    return this.interleaveSecret(message, binarySecret, symbolMap, noiseChars, noiseChance);
   }
 
   trinaryEncode(message, binarySecret, difficulty) {
-    let encoded = '';
-    let secretIndex = 0;
-    
-    // Convert binary to trinary for more complex encoding
     const trinarySecret = this.binaryToTrinary(binarySecret);
-    
-    for(let i = 0; i < message.length; i++) {
-      encoded += message[i];
-      
-      if(secretIndex < trinarySecret.length) {
-        // Use three zero-width characters for trinary encoding
-        switch(trinarySecret[secretIndex]) {
-          case '0':
-            encoded += this.zeroWidthChars.ZWSP;
-            break;
-          case '1':
-            encoded += this.zeroWidthChars.ZWNJ;
-            break;
-          case '2':
-            encoded += this.zeroWidthChars.ZWJ;
-            break;
-        }
-        secretIndex++;
-      }
-    }
-    
-    return encoded;
+    const symbolMap = {
+      '0': this.zeroWidthChars.ZWSP,
+      '1': this.zeroWidthChars.ZWNJ,
+      '2': this.zeroWidthChars.ZWJ
+    };
+    const noiseChars = this.getNoiseChars(Object.values(symbolMap));
+    const noiseChance = difficulty === 'hard' ? 0.3 : 0;
+    return this.interleaveSecret(message, trinarySecret, symbolMap, noiseChars, noiseChance);
   }
 
   randomEncode(message, binarySecret, difficulty) {
-    let encoded = '';
-    let secretIndex = 0;
-    
-    const chars = Object.values(this.zeroWidthChars);
-    
-    for(let i = 0; i < message.length; i++) {
-      encoded += message[i];
-      
-      // Random noise insertion
-      if(Math.random() > 0.5) {
-        encoded += chars[Math.floor(Math.random() * chars.length)];
-      }
-      
-      // Secret encoding
-      if(secretIndex < binarySecret.length) {
-        if(binarySecret[secretIndex] === '1') {
-          encoded += this.zeroWidthChars.WJ;
-        }
-        secretIndex++;
-      }
-    }
-    
-    return encoded;
+    const symbolMap = {
+      '1': this.zeroWidthChars.WJ,
+      '0': this.zeroWidthChars.LRM
+    };
+    const noiseChars = this.getNoiseChars(Object.values(symbolMap));
+    const noiseChance = difficulty === 'hard' ? 0.5 : 0.3;
+    return this.interleaveSecret(message, binarySecret, symbolMap, noiseChars, noiseChance);
   }
 
   textToBinary(text) {
-    return text.split('').map(char => 
-      char.charCodeAt(0).toString(2).padStart(8, '0')
-    ).join('');
+    const bytes = new TextEncoder().encode(text);
+    return Array.from(bytes, byte => byte.toString(2).padStart(8, '0')).join('');
   }
 
   binaryToTrinary(binary) {
-    // Convert binary to decimal
-    const decimal = parseInt(binary, 2);
-    // Convert decimal to trinary
-    return decimal.toString(3);
+    if (!binary) {
+      return '';
+    }
+    // Prefix '1' preserves leading zero bits across arbitrary bit lengths.
+    return BigInt(`0b1${binary}`).toString(3);
+  }
+
+  trinaryToBinary(trinary) {
+    if (!trinary) {
+      return '';
+    }
+    let value = 0n;
+    for (const digit of trinary) {
+      value = value * 3n + BigInt(digit);
+    }
+    return value.toString(2).slice(1);
   }
 
   getRandomZeroWidth() {
     const chars = Object.values(this.zeroWidthChars);
-    return chars[Math.floor(Math.random() * chars.length)];
+    return this.pickRandomChar(chars);
   }
 
   applyTemplate(encodedText, template) {
-    return `${template.prefix}${template.separator}${encodedText}${template.separator}`;
+    const patternConfig = this.patterns[template?.name];
+    const prefix = template?.prefix ?? patternConfig?.prefix ?? '';
+    const opening =
+      template?.pattern?.opening ??
+      template?.opening ??
+      template?.separator ??
+      patternConfig?.separator ??
+      '';
+    const closing =
+      template?.pattern?.closing ??
+      template?.closing ??
+      template?.separator ??
+      patternConfig?.separator ??
+      '';
+    return `${prefix}${opening}${encodedText}${closing}`;
   }
 
   // Decoding methods
   async decodePuzzle(encodedText) {
-    // Detect template
     const template = this.detectTemplate(encodedText);
-    
-    // Remove template formatting
     const stripped = this.stripTemplate(encodedText, template);
-    
-    // Extract and decode hidden message
     return this.decodeSecret(stripped, template.encoding);
   }
 
   detectTemplate(encodedText) {
-    for(const [name, pattern] of Object.entries(this.patterns)) {
-      if(encodedText.startsWith(pattern.prefix)) {
+    for (const [name, pattern] of Object.entries(this.patterns)) {
+      if (encodedText.startsWith(pattern.prefix)) {
         return { name, ...pattern };
       }
     }
@@ -204,38 +227,74 @@ export class StegoPuzzleManager {
   }
 
   stripTemplate(encodedText, template) {
-    return encodedText
-      .replace(template.prefix, '')
-      .split(template.separator)[1];
+    const body = encodedText.startsWith(template.prefix)
+      ? encodedText.slice(template.prefix.length)
+      : encodedText;
+
+    const delimiters = template.delimiters || [
+      { opening: template.separator, closing: template.separator }
+    ];
+
+    for (const { opening, closing } of delimiters) {
+      if (
+        opening &&
+        closing &&
+        body.startsWith(opening) &&
+        body.endsWith(closing) &&
+        body.length >= opening.length + closing.length
+      ) {
+        return body.slice(opening.length, body.length - closing.length);
+      }
+    }
+
+    if (template.separator) {
+      const parts = body.split(template.separator);
+      if (parts.length >= 2) {
+        return parts[1];
+      }
+    }
+
+    return body;
   }
 
   decodeSecret(text, encoding) {
-    let binary = '';
+    const decoders = {
+      binary: {
+        [this.zeroWidthChars.ZWSP]: '1',
+        [this.zeroWidthChars.ZWNJ]: '0'
+      },
+      trinary: {
+        [this.zeroWidthChars.ZWSP]: '0',
+        [this.zeroWidthChars.ZWNJ]: '1',
+        [this.zeroWidthChars.ZWJ]: '2'
+      },
+      random: {
+        [this.zeroWidthChars.WJ]: '1',
+        [this.zeroWidthChars.LRM]: '0'
+      }
+    };
+
+    const symbolMap = decoders[encoding];
+    if (!symbolMap) {
+      throw new Error(`Invalid encoding pattern: ${encoding}`);
+    }
+
+    const zwSet = new Set(Object.values(this.zeroWidthChars));
+    let encoded = '';
     let visibleText = '';
-    
-    for(let i = 0; i < text.length; i++) {
-      const char = text[i];
-      
-      // Check if it's a zero-width character
-      if(Object.values(this.zeroWidthChars).includes(char)) {
-        switch(encoding) {
-          case 'binary':
-            binary += char === this.zeroWidthChars.ZWSP ? '1' : '0';
-            break;
-          case 'trinary':
-            if(char === this.zeroWidthChars.ZWSP) binary += '0';
-            else if(char === this.zeroWidthChars.ZWNJ) binary += '1';
-            else if(char === this.zeroWidthChars.ZWJ) binary += '2';
-            break;
-          case 'random':
-            if(char === this.zeroWidthChars.WJ) binary += '1';
-            break;
+
+    for (const char of text) {
+      if (zwSet.has(char)) {
+        if (symbolMap[char] !== undefined) {
+          encoded += symbolMap[char];
         }
       } else {
         visibleText += char;
       }
     }
-    
+
+    const binary = encoding === 'trinary' ? this.trinaryToBinary(encoded) : encoded;
+
     return {
       visibleText,
       hiddenMessage: this.binaryToText(binary)
@@ -243,12 +302,10 @@ export class StegoPuzzleManager {
   }
 
   binaryToText(binary) {
-    // Split binary into 8-bit chunks
-    const bytes = binary.match(/.{1,8}/g) || [];
-    
-    // Convert each byte to character
-    return bytes.map(byte => 
-      String.fromCharCode(parseInt(byte, 2))
-    ).join('');
+    if (!binary) {
+      return '';
+    }
+    const bytes = (binary.match(/.{8}/g) || []).map(byte => parseInt(byte, 2));
+    return new TextDecoder().decode(new Uint8Array(bytes));
   }
 }

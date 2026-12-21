@@ -71,7 +71,7 @@ Mascot approves this message!
 
 ```javascript
 // Copy any of the encoded messages above
-const encodedMessage = "【𝚀𝚄𝙰𝙽𝚃𝚄𝙼】∎∎H​‌‍α⠀E​‌‍β⠀L​‌‍γ⠀L​‌‍δ⠀O​‌‍ψ⠀ ​‌‍Ψ⠀W​‌‍Φ⠀O​‌‍ℏ⠀R​‌‍∞⠀L​‌‍α⠀D​‌‍β∎∎";
+const encodedMessage = "【𝚀𝚄𝙰𝙽𝚃𝚄𝙼】∎∎H‌E​L‌L‌O​ ​W‌O​R‌L​D​ ‌E‌X‌A‌M​P‌L​E​​‌‌​​‌​​‌‌‌​​‌​​‌​​​​‌​​​‌​‌‌‌‌​‌‌‌‌‌‌​​‌‌‌‌​‌​​​‌‌‌‌‌​​​‌‌‌‌‌​​​‌‌​‌‌​​‌​​​​‌​​​‌​​‌‌​​‌‌​‌​‌​​​‌‌​​‌‌​‌‌‌‌‌‌​​​‌​‌‌‌​​‌​‌‌‌‌​​‌​‌‌​‌​​​‌‌​​‌‌​‌‌‌‌‌‌​​‌​​‌​‌​​‌‌​‌​‌​​​‌‌​​‌​​​‌‌​​‌​​‌‌‌‌​‌​​‌‌​​​‌​​‌‌​‌​‌‌​‌‌‌‌​∎∎";
 
 // Use unicode-puzzles-mcp to decode
 const decoded = await decodePuzzle(encodedMessage);
