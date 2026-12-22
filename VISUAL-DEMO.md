@@ -58,18 +58,15 @@ H[0]E[1]L[0]L[0]O[1][0][0][0] = H[ZWNJ]E[ZWSP]L[ZWNJ]L[ZWNJ]O[ZWSP][ZWNJ][ZWNJ][
 - Creates constellation patterns
 
 ## 🧪 Test in practice
-
-```javascript
-// Original text
 const text = "HELLO WORLD EXAMPLE";
 
 // After encoding (representation)
-const encoded = "H​E‌L​L‌O​ ‌W​O‌R​L‌D​";
+const encoded = "H\u200BE\u200CL\u200BL\u200BO\u200C \u200BW\u200CO\u200BR\u200CL\u200BD\u200C \u200BE\u200CX\u200BA\u200CM\u200BP\u200CL\u200BE";
 
 // Looks identical but...
 console.log(text === encoded); // false!
 console.log(text.length);       // 19
-console.log(encoded.length);    // 44 (!)
+console.log(encoded.length);    // 36 (!)
 ```
 
 ## 🎨 Visual effect of different difficulty levels
